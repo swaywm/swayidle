@@ -1,5 +1,7 @@
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <math.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -683,10 +685,11 @@ static char *parse_command(int argc, char **argv) {
 static struct swayidle_timeout_cmd *build_timeout_cmd(int argc, char **argv) {
 	errno = 0;
 	char *endptr;
-	int seconds = strtoul(argv[1], &endptr, 10);
-	if (errno != 0 || *endptr != '\0') {
+	double seconds = strtod(argv[1], &endptr);
+	if (errno != 0 || endptr == argv[1] || *endptr != '\0' ||
+	    !isfinite(seconds) || seconds < 0 || seconds > INT_MAX / 1000.0) {
 		swayidle_log(LOG_ERROR, "Invalid %s parameter '%s', it should be a "
-				"numeric value representing seconds", argv[0], argv[1]);
+		             "non-negative number representing seconds", argv[0], argv[1]);
 		exit(-1);
 	}
 
@@ -696,7 +699,11 @@ static struct swayidle_timeout_cmd *build_timeout_cmd(int argc, char **argv) {
 	cmd->resume_pending = false;
 
 	if (seconds > 0) {
-		cmd->timeout = seconds * 1000;
+		double ms = seconds * 1000.0;
+		cmd->timeout = (int)(ms + 0.5);
+		if (cmd->timeout == 0) {
+			cmd->timeout = 1;
+		}
 	} else {
 		cmd->timeout = -1;
 	}
