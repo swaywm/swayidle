@@ -298,6 +298,10 @@ static int prepare_for_sleep(sd_bus_message *msg, void *userdata,
 		if (state.logind_idlehint) {
 			set_idle_hint(false);
 		}
+		if (state.timeouts_enabled) {
+			disable_timeouts();
+			enable_timeouts();
+		}
 		return 0;
 	}
 
@@ -627,6 +631,7 @@ static void disable_timeouts(void) {
 	struct swayidle_timeout_cmd *cmd;
 	wl_list_for_each(cmd, &state.timeout_cmds, link) {
 		destroy_cmd_timer(cmd);
+		cmd->resume_pending = false;
 	}
 	if (state.logind_idlehint) {
 		set_idle_hint(false);
